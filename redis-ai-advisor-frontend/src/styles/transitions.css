@@ -1,0 +1,16 @@
+/* ============================================================
+ * Redis AI Advisor — 页面过渡动画
+ * ============================================================
+ * page-fade：页面切换时的淡入淡出效果。
+ * 与 codingrules.md 第四章 4.4 节一致。
+ * ============================================================ */
+
+.page-fade-enter-active,
+.page-fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.page-fade-enter-from,
+.page-fade-leave-to {
+  opacity: 0;
+}

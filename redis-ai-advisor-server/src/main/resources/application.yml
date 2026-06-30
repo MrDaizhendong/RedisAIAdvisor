@@ -1,0 +1,230 @@
+# ============================================================
+# Redis AI Advisor Server - 独立部署 Web 应用默认配置
+# ============================================================
+# 本文件包含完整的 Spring Boot 基础配置和 redis-ai-advisor 业务配置。
+# 所有 API Key 通过环境变量注入，不硬编码在配置文件中。
+# 生产环境部署时，请通过环境变量或外部配置覆盖敏感信息。
+# ============================================================
+
+spring:
+  application:
+    name: redis-ai-advisor-server
+
+  # ==================== Spring AI Ollama 嵌入模型配置 ====================
+  ai:
+    ollama:
+      base-url: http://localhost:11434
+      embedding:
+        model: nomic-embed-text
+
+  # ==================== 数据源配置（MySQL 默认） ====================
+  datasource:
+    # 默认连接本机 MySQL，生产环境请通过环境变量覆盖
+    url: jdbc:mysql://localhost:3306/redis_ai_advisor?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # HikariCP 连接池配置
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      idle-timeout: 300000
+      connection-timeout: 20000
+      max-lifetime: 1200000
+
+  # JPA 配置
+  jpa:
+    hibernate:
+      ddl-auto: validate  # 生产环境使用 validate，开发环境在 application-dev.yml 中覆盖为 update
+      # ddl-auto: update  # 生产环境使用 validate，开发环境在 application-dev.yml 中覆盖为 update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        format_sql: true
+
+  # ==================== Redis 连接配置（用于采集指标） ====================
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: 0
+      timeout: 5000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 2
+          max-wait: 2000ms
+
+# ==================== 服务端口 ====================
+server:
+  port: 8080
+
+# ==================== Actuator 健康检查 ====================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+
+# ==================== Swagger / OpenAPI 文档 ====================
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+    tags-sorter: alpha
+    operations-sorter: method
+  show-actuator: false
+  default-produces-media-type: application/json
+
+# ==================== Redis AI Advisor 业务配置 ====================
+redis-ai-advisor:
+  # 全局开关
+  enabled: true
+  web-base-path: /redis-advisor
+
+  # ==================== LLM 通用配置 ====================
+  llm:
+    # 提供者：cloud / local
+    provider: cloud
+    # 响应缓存
+    response-cache-enabled: true
+    response-cache-ttl-hours: 24
+
+    # 云端配置
+    cloud:
+      # 云端模型选择：openai / deepseek / bailian
+      model-provider: openai
+      # OpenAI 配置
+      openai:
+        api-key: ${OPENAI_API_KEY:}
+        base-url: https://api.openai.com/v1
+        model: gpt-4o
+        timeout-seconds: 60
+        max-tokens: 4096
+        temperature: 0.3
+      # DeepSeek 配置
+      deepseek:
+        api-key: ${DEEPSEEK_API_KEY:}
+        base-url: https://api.deepseek.com/v1
+        model: deepseek-chat
+        timeout-seconds: 60
+        max-tokens: 4096
+        temperature: 0.3
+      # 阿里云百炼配置
+      bailian:
+        api-key: ${BAILIAN_API_KEY:}
+        base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+        model: qwen-plus
+        timeout-seconds: 60
+        max-tokens: 4096
+        temperature: 0.3
+
+    # 本地配置
+    local:
+      # 本地模型选择：ollama / llamacpp
+      model-provider: ollama
+      # Ollama 配置
+      ollama:
+        base-url: http://localhost:11434
+        model: qwen3.6:27b
+        timeout-seconds: 120
+        temperature: 0.3
+      # llama.cpp 配置
+      llamacpp:
+        base-url: http://localhost:8081/v1
+        model: local-model
+        timeout-seconds: 120
+        temperature: 0.3
+
+  # ==================== RAG 配置 ====================
+  rag:
+    enabled: true
+    # 向量存储：milvus（默认）
+    vector-store: milvus
+    milvus:
+      host: ${MILVUS_HOST:localhost}
+      port: ${MILVUS_PORT:19530}
+      collection-name: redis_knowledge
+      # 检索返回的文档片段数
+      top-k: 5
+      # 相似度阈值，低于此值的结果丢弃
+      similarity-threshold: 0.7
+
+  # ==================== 数据存储配置 ====================
+  storage:
+    # 数据库类型：mysql / h2 / postgresql
+    database-type: mysql
+    # 数据文件目录（H2 模式使用）
+    data-path: ./.redis-ai-advisor-data
+
+  # ==================== 内存优化顾问 ====================
+  memory-advisor:
+    enabled: true
+    collection-interval-minutes: 5
+    retention-days: 30
+    big-key-threshold-bytes: 10485760
+    fragmentation-alert-enabled: true
+    fragmentation-threshold: 1.5
+    memory-usage-warn-percent: 80
+    memory-usage-critical-percent: 95
+    memory-doctor-enabled: false
+    report-frequency: weekly
+
+  # ==================== 自然语言安全查询 ====================
+  nl-query:
+    enabled: true
+    execution-mode: preview
+    read-only-commands:
+      - GET, MGET, HGET, HGETALL, HMGET, LRANGE, LINDEX, LLEN
+      - SMEMBERS, SCARD, SISMEMBER, ZRANGE, ZRANGEBYSCORE
+      - ZCARD, ZSCORE, ZRANK, STRLEN, TTL, PTTL, TYPE, EXISTS
+      - SCAN, HSCAN, SSCAN, ZSCAN, KEYS
+    max-result-size: 1000
+    query-timeout-ms: 5000
+    history-max-entries: 200
+    allow-production: true
+
+  # ==================== 故障解释器 ====================
+  fault-diagnoser:
+    enabled: true
+    health-check-interval-minutes: 1
+    redis-log-path: /var/log/redis/redis-server.log
+    slowlog-analysis-enabled: true
+    slowlog-threshold-us: 10000
+    latency-spike-threshold-ms: 100
+    replication-monitor-enabled: true
+    replication-lag-warn-seconds: 10
+    persistence-alert-enabled: true
+    diagnosis-history-max-entries: 500
+    desktop-notification-enabled: false
+
+  # ==================== 数据结构设计助手 ====================
+  design-advisor:
+    enabled: true
+    conversation-max-turns: 20
+    include-code-snippets: true
+    code-language: java
+    multi-proposal-mode: true
+
+  # ==================== 安全与权限 ====================
+  security:
+    ui-auth-enabled: false
+    ui-username: admin
+    ui-password: ${REDIS_AI_ADVISOR_UI_PASSWORD:}
+    allow-remote-access: false
+    audit-log-enabled: true
+
+# ==================== 日志配置 ====================
+logging:
+  level:
+    root: INFO
+    com.redisai: INFO
+    org.springframework.ai: DEBUG

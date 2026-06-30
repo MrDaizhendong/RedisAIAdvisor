@@ -1,0 +1,51 @@
+# ====== Java / Maven ======
+target/
+*.class
+*.jar
+*.war
+
+# ====== Logs ======
+*.log
+*.tmp
+
+# ====== IntelliJ IDEA ======
+.idea/
+*.iml
+
+# ====== Eclipse ======
+.settings/
+.project
+.classpath
+
+# ====== VS Code ======
+.vscode/
+
+# ====== Frontend (Node.js / Vue) ======
+node_modules/
+dist/
+.env.local
+redis-ai-advisor-frontend/package-lock.json
+
+# ====== H2 Database ======
+*.db
+*.mv.db
+
+# ====== OS Files ======
+.DS_Store
+Thumbs.db
+
+# ====== 临时排查报告 ======
+*-report.md
+*-analysis.md
+*-diagnosis.md
+*-bug-report.md
+*-gap-report.md
+*-drag-report.md
+*-verification.md
+*-status-report.md
+*out.md
+*.txt
+!LICENSE
+
+# ====== 临时文档 ======
+README02.md

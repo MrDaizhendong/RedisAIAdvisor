@@ -1,0 +1,208 @@
+# ============================================================
+# Redis AI Advisor 全栈 Docker Compose 编排
+# ============================================================
+# 启动命令：docker compose up -d
+# 停止命令：docker compose down
+# ============================================================
+
+services:
+  # ==================== Redis 服务 ====================
+  # 用于 Redis AI Advisor 采集指标的目标 Redis 实例
+  redis:
+    image: redis:7-alpine
+    container_name: redis-ai-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    networks:
+      - redis-ai-network
+    restart: unless-stopped
+
+  # ==================== MySQL 服务 ====================
+  # 存储指标快照、慢查询记录、诊断事件、查询历史等
+  mysql:
+    image: mysql:8.0
+    container_name: redis-ai-mysql
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-redisai123}
+      MYSQL_DATABASE: redis_ai_advisor
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 自动初始化数据库表结构
+      - ./redis-ai-advisor-core/src/main/resources/init.sql:/docker-entrypoint-initdb.d/01-init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-redisai123}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - redis-ai-network
+    restart: unless-stopped
+
+  # ==================== Milvus 向量数据库服务 ====================
+  # 用于 RAG 检索增强生成的向量存储
+  milvus:
+    image: milvusdb/milvus:v2.3.4
+    container_name: redis-ai-milvus
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+    volumes:
+      - milvus-data:/var/lib/milvus
+    depends_on:
+      etcd:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - redis-ai-network
+    restart: unless-stopped
+
+  # Milvus 依赖：etcd（元数据存储）
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.5
+    container_name: redis-ai-etcd
+    environment:
+      ETCD_AUTO_COMPACTION_MODE: revision
+      ETCD_AUTO_COMPACTION_RETENTION: "1000"
+      ETCD_QUOTA_BACKEND_BYTES: "4294967296"
+      ETCD_SNAPSHOT_COUNT: "50000"
+    volumes:
+      - etcd-data:/etcd
+    command: etcd -advertise-client-urls=http://127.0.0.1:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - redis-ai-network
+    restart: unless-stopped
+
+  # Milvus 依赖：MinIO（对象存储）
+  minio:
+    image: minio/minio:RELEASE.2023-03-20T20-16-18Z
+    container_name: redis-ai-minio
+    environment:
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    volumes:
+      - minio-data:/minio_data
+    command: minio server /minio_data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - redis-ai-network
+    restart: unless-stopped
+
+  # ==================== Redis AI Advisor 应用服务 ====================
+  # 内嵌前端，访问 http://localhost:8080/redis-advisor/
+  redis-ai-advisor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: redis-ai-advisor:1.0.0
+    container_name: redis-ai-advisor
+    ports:
+      - "8080:8080"
+    environment:
+      # 数据源（连接 MySQL 容器）
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/redis_ai_advisor?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf8mb4&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:-redisai123}
+      # Redis 连接（连接 Redis 容器）
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ""
+      # Milvus 连接（连接 Milvus 容器）
+      REDIS_AI_ADVISOR_RAG_MILVUS_HOST: milvus
+      REDIS_AI_ADVISOR_RAG_MILVUS_PORT: 19530
+      # LLM API Key（通过环境变量或 .env 文件注入）
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      BAILIAN_API_KEY: ${BAILIAN_API_KEY:-}
+      # 应用安全
+      REDIS_AI_ADVISOR_UI_PASSWORD: ${REDIS_AI_ADVISOR_UI_PASSWORD:-}
+      # JVM 参数
+      JAVA_OPTS: "-Xms256m -Xmx512m"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      milvus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
+    networks:
+      - redis-ai-network
+    restart: unless-stopped
+
+  # ==================== Nginx 前端代理（可选，前后端分离部署时启用） ====================
+  # 如需前后端分离部署，取消下面注释，并注释掉 redis-ai-advisor 服务中内嵌前端的端口映射
+  # nginx:
+  #   image: nginx:alpine
+  #   container_name: redis-ai-nginx
+  #   ports:
+  #     - "80:80"
+  #   volumes:
+  #     - ./redis-ai-advisor-frontend/dist:/usr/share/nginx/html:ro
+  #     - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+  #   depends_on:
+  #     - redis-ai-advisor
+  #   healthcheck:
+  #     test: ["CMD", "wget", "-q", "--spider", "http://localhost:80/"]
+  #     interval: 10s
+  #     timeout: 3s
+  #     retries: 3
+  #   networks:
+  #     - redis-ai-network
+  #   restart: unless-stopped
+
+# ==================== 网络 ====================
+networks:
+  redis-ai-network:
+    driver: bridge
+    name: redis-ai-network
+
+# ==================== 数据卷 ====================
+volumes:
+  redis-data:
+    name: redis-ai-redis-data
+  mysql-data:
+    name: redis-ai-mysql-data
+  milvus-data:
+    name: redis-ai-milvus-data
+  etcd-data:
+    name: redis-ai-etcd-data
+  minio-data:
+    name: redis-ai-minio-data

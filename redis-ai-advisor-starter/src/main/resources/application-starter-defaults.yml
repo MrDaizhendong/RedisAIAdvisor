@@ -1,0 +1,171 @@
+# ==============================================================
+# Redis AI Advisor Starter - 推荐默认配置
+# ==============================================================
+# 本文件提供 Starter 的推荐默认值，用户在自己的 application.yml
+# 中覆盖同名属性即可自定义。
+#
+# 加载方式：将本文件放在 classpath 根目录，Spring Boot 自动加载。
+# 用户也可通过 spring.config.import 显式引入：
+#   spring.config.import: classpath:application-starter-defaults.yml
+# ==============================================================
+
+# ==================== Redis AI Advisor 全局配置 ====================
+redis-ai-advisor:
+  # 全局开关，默认启用
+  enabled: true
+
+  # Web 访问基础路径（Starter 模式下通常不暴露 Web 端点）
+  web-base-path: /redis-advisor
+
+  # ==================== LLM 配置 ====================
+  llm:
+    # 提供者类型：cloud（云端 API） / local（本地部署）
+    provider: cloud
+    # 响应缓存（减少重复 LLM 调用）
+    response-cache-enabled: true
+    response-cache-ttl-hours: 24
+
+    # 云端配置（需用户填写 API Key）
+    cloud:
+      model-provider: openai
+      openai:
+        api-key: ${OPENAI_API_KEY:}
+        base-url: https://api.openai.com/v1
+        model: gpt-4o
+        timeout-seconds: 60
+        max-tokens: 4096
+        temperature: 0.3
+      deepseek:
+        api-key: ${DEEPSEEK_API_KEY:}
+        base-url: https://api.deepseek.com/v1
+        model: deepseek-chat
+        timeout-seconds: 60
+        max-tokens: 4096
+        temperature: 0.3
+      bailian:
+        api-key: ${BAILIAN_API_KEY:}
+        base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+        model: qwen-plus
+        timeout-seconds: 60
+        max-tokens: 4096
+        temperature: 0.3
+
+    # 本地配置（需用户安装并启动对应服务）
+    local:
+      model-provider: ollama
+      ollama:
+        base-url: http://localhost:11434
+        model: qwen3.6:27b
+        timeout-seconds: 120
+        temperature: 0.3
+      llamacpp:
+        base-url: http://localhost:8081/v1
+        model: local-model
+        timeout-seconds: 120
+        temperature: 0.3
+
+  # ==================== RAG 配置（默认关闭） ====================
+  # 原因：RAG 依赖 Milvus 向量数据库，Starter 用户通常未部署 Milvus，
+  # 默认关闭可避免启动报错。需要 RAG 时手动开启并配置 Milvus 连接。
+  rag:
+    enabled: false
+    vector-store: milvus
+    milvus:
+      host: localhost
+      port: 19530
+      collection-name: redis_knowledge
+      top-k: 5
+      similarity-threshold: 0.7
+
+  # ==================== 数据存储配置（默认 H2） ====================
+  # 推荐 Starter 用户使用 H2 内嵌数据库，零配置启动。
+  # 生产环境建议切换为 MySQL 或 PostgreSQL。
+  storage:
+    database-type: h2
+    data-path: ${user.dir}/.redis-ai-advisor-data
+
+  # ==================== 各功能模块配置 ====================
+  memory-advisor:
+    enabled: true
+    collection-interval-minutes: 5
+    retention-days: 30
+    big-key-threshold-bytes: 10485760
+    fragmentation-alert-enabled: true
+    fragmentation-threshold: 1.5
+    memory-usage-warn-percent: 80
+    memory-usage-critical-percent: 95
+    memory-doctor-enabled: false
+    report-frequency: weekly
+
+  nl-query:
+    enabled: true
+    execution-mode: preview
+    read-only-commands:
+      - GET, MGET, HGET, HGETALL, HMGET, LRANGE, LINDEX, LLEN
+      - SMEMBERS, SCARD, SISMEMBER, ZRANGE, ZRANGEBYSCORE
+      - ZCARD, ZSCORE, ZRANK, STRLEN, TTL, PTTL, TYPE, EXISTS
+      - SCAN, HSCAN, SSCAN, ZSCAN, KEYS
+    max-result-size: 1000
+    query-timeout-ms: 5000
+    history-max-entries: 200
+    allow-production: true
+
+  fault-diagnoser:
+    enabled: true
+    health-check-interval-minutes: 1
+    redis-log-path: /var/log/redis/redis-server.log
+    slowlog-analysis-enabled: true
+    slowlog-threshold-us: 10000
+    latency-spike-threshold-ms: 100
+    replication-monitor-enabled: true
+    replication-lag-warn-seconds: 10
+    persistence-alert-enabled: true
+    diagnosis-history-max-entries: 500
+    desktop-notification-enabled: false
+
+  design-advisor:
+    enabled: true
+    conversation-max-turns: 20
+    include-code-snippets: true
+    code-language: java
+    multi-proposal-mode: true
+
+  security:
+    ui-auth-enabled: false
+    ui-username: admin
+    ui-password: ${REDIS_AI_ADVISOR_UI_PASSWORD:}
+    allow-remote-access: false
+    audit-log-enabled: true
+
+# ==================== Spring 基础配置 ====================
+# JPA：H2 模式下自动建表，生产环境建议改为 validate 或 none
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    open-in-view: false
+
+  # 数据源：默认使用 H2 文件数据库（用户可覆盖为 MySQL）
+  datasource:
+    url: jdbc:h2:file:${redis-ai-advisor.storage.data-path}/db;AUTO_SERVER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  # H2 控制台（开发调试用，生产环境建议关闭）
+  h2:
+    console:
+      enabled: false
+      path: /h2-console
+
+# ==================== Swagger/API 文档 ====================
+# Swagger 仅在 Web 环境且 WebEndpointsAutoConfiguration 激活时生效。
+# 当用户引入 spring-boot-starter-web 后，Swagger UI 默认开启。
+# 如果用户不想暴露 Swagger UI，可在自己的 application.yml 中覆盖为 false：
+#   springdoc.swagger-ui.enabled: false
+springdoc:
+  swagger-ui:
+    enabled: true
+  api-docs:
+    enabled: true

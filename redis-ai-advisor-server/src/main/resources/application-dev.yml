@@ -1,0 +1,38 @@
+# ============================================================
+# Redis AI Advisor Server - 开发环境配置覆盖
+# ============================================================
+# 使用方式：启动时指定 --spring.profiles.active=dev
+# 本文件覆盖 application.yml 中的对应配置，提供开发环境友好设置。
+# ============================================================
+
+spring:
+  # 开发环境使用 H2 文件数据库，无需安装 MySQL
+  datasource:
+    url: jdbc:h2:file:./data/redis-ai-advisor;DB_CLOSE_DELAY=-1;MODE=MySQL
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  # H2 Web Console（开发调试用，访问 http://localhost:8080/h2-console）
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+  # JPA — 开发环境自动建表
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+
+# 开发环境日志级别
+logging:
+  level:
+    root: INFO
+    com.redisai: DEBUG
+    org.springframework.ai: DEBUG
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE

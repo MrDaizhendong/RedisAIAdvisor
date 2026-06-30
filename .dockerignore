@@ -1,0 +1,48 @@
+# ====== Java / Maven ======
+**/target/
+*.class
+*.jar
+*.war
+
+# ====== Logs ======
+*.log
+*.tmp
+
+# ====== IDE ======
+.idea/
+*.iml
+.settings/
+.project
+.classpath
+.vscode/
+
+# ====== Frontend (Node.js / Vue) ======
+**/node_modules/
+redis-ai-advisor-frontend/dist/
+.env.local
+
+# ====== H2 Database ======
+*.db
+*.mv.db
+
+# ====== Git ======
+.git/
+.gitignore
+
+# ====== Docker ======
+Dockerfile
+docker-compose.yml
+.dockerignore
+.env
+.env.example
+
+# ====== Documentation ======
+*.md
+!spec.md
+!codingrules.md
+!PLAN.md
+!PROGRESS.md
+
+# ====== OS Files ======
+.DS_Store
+Thumbs.db

@@ -1,0 +1,51 @@
+/* ============================================================
+ * Redis AI Advisor — 全局 CSS 变量
+ * ============================================================
+ * 冷色系设计令牌，靛蓝主色。
+ * 与 codingrules.md 第四章 4.1 节主题定义一致。
+ * 亮色/暗色模式通过 Naive UI n-config-provider 管理，
+ * 此文件提供补充的 CSS 变量（页面背景色等）。
+ * ============================================================ */
+
+:root {
+  /* 主色系 — 靛蓝 */
+  --color-primary: #4F46E5;
+  --color-primary-hover: #6366F1;
+  --color-primary-pressed: #4338CA;
+  --color-primary-suppl: #818CF8;
+
+  /* 功能色 */
+  --color-info: #0EA5E9;
+  --color-success: #10B981;
+  --color-warning: #F59E0B;
+  --color-error: #EF4444;
+
+  /* 圆角 */
+  --border-radius: 8px;
+  --border-radius-card: 12px;
+
+  /* 字体 */
+  --font-size-base: 14px;
+  --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'PingFang SC', 'Microsoft YaHei', sans-serif;
+
+  /* 阴影 */
+  --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.04),
+    0 1px 2px -1px rgba(0, 0, 0, 0.03);
+  --shadow-card-hover: 0 4px 12px 0 rgba(0, 0, 0, 0.06),
+    0 2px 4px -2px rgba(0, 0, 0, 0.04);
+
+  /* 过渡 */
+  --transition-standard: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* 亮色模式页面背景 */
+  --bg-color: #f5f6fa;
+  --text-color: #333333;
+}
+
+/* 暗色模式 CSS 变量补充 */
+html[data-theme='dark'],
+body[data-theme='dark'] {
+  --bg-color: #1a1a2e;
+  --text-color: #e0e0e0;
+}
